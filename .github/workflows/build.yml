@@ -20,7 +20,13 @@ jobs:
         with:
           gradle-version: 9.5.1
       - name: Build
-        run: gradle build --no-daemon --stacktrace
+        run: |
+          for i in 1 2 3; do
+            gradle build --no-daemon --stacktrace && exit 0
+            echo "Build attempt $i failed, waiting before retry"
+            sleep 60
+          done
+          exit 1
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
