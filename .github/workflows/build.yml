@@ -1,0 +1,43 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip
+        run: |
+          find . -maxdepth 1 -name '*.zip' -exec unzip -oq {} \;
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.5.1
+      - name: Build
+        run: gradle build --no-daemon --stacktrace
+      - name: Decompile Minecraft GUI sources
+        continue-on-error: true
+        run: |
+          gradle genSources --no-daemon || true
+          find / -name '*sources*.jar' -path '*minecraft*' 2>/dev/null | head -20
+          SRC=$(find / -name '*sources*.jar' -path '*minecraft*' -not -path '*/build/libs/*' 2>/dev/null | head -1)
+          echo "Using: $SRC"
+          mkdir -p mcsrc
+          cd mcsrc
+          unzip -oq "$SRC" 'net/minecraft/client/gui/screens/multiplayer/*' 'net/minecraft/client/gui/screens/*Server*' 'net/minecraft/client/gui/screens/Confirm*' 'net/minecraft/client/gui/screens/Screen.java' 'net/minecraft/client/gui/components/*' 'net/minecraft/client/multiplayer/Server*' 'net/minecraft/client/gui/layouts/*' 'net/minecraft/client/gui/GuiGraphics*' || true
+          cd ..
+          find mcsrc -type f | wc -l
+          zip -qr minecraft-gui-sources.zip mcsrc
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          files: |
+            build/libs/better-menu-*[0-9].jar
+            minecraft-gui-sources.zip
