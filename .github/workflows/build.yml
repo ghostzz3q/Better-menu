@@ -27,8 +27,22 @@ jobs:
             sleep 60
           done
           exit 1
+      - name: Export Minecraft sources (pause menu)
+        continue-on-error: true
+        run: |
+          gradle genSources --no-daemon || true
+          SRC=$(find / -name '*sources*.jar' -path '*minecraft*' -not -path '*/build/libs/*' 2>/dev/null | head -1)
+          echo "Using: $SRC"
+          mkdir -p mcsrc
+          cd mcsrc
+          unzip -oq "$SRC" 'net/minecraft/client/gui/screens/PauseScreen.java' 'net/minecraft/client/gui/screens/TitleScreen.java' 'net/minecraft/client/gui/screens/Screen.java' 'net/minecraft/client/gui/components/*' 'net/minecraft/client/gui/layouts/*' || true
+          cd ..
+          find mcsrc -type f | wc -l
+          zip -qr minecraft-pause-sources.zip mcsrc
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          files: build/libs/better-menu-*[0-9].jar
+          files: |
+            build/libs/better-menu-*[0-9].jar
+            minecraft-pause-sources.zip
